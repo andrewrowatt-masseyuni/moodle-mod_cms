@@ -33,6 +33,13 @@ $string['cachedef_cms_content_images'] = 'CMS images datasource';
 $string['cachedef_cms_content_roles'] = 'CMS roles datasource';
 $string['cachedef_cms_content_userlist'] = 'CMS userlist datasource';
 $string['cachedef_cms_name'] = 'CMS name';
+$string['checkboxformat'] = 'Checkbox values';
+$string['checkboxformat:bool'] = 'True/false';
+$string['checkboxformat:text'] = 'Yes/No text';
+$string['checkboxformat_help'] = 'How checkbox fields in custom fields and user designed lists are given to the template.
+
+* True/false: a ticked checkbox is true and an unticked one is false, so it can be used to show or hide content, eg {{#fields.myflag}}...{{/fields.myflag}}, or {{^fields.myflag}}...{{/fields.myflag}} for when it is not ticked. Printing the value gives 1 or 0.
+* Yes/No text: the value is the text \'Yes\' or \'No\'. Both count as true, so it can only be printed, not used to show or hide content. Use this for templates written before this option existed.';
 $string['chooser:hide'] = 'Hide in activity chooser';
 $string['chooser:show'] = 'Show in activity chooser';
 $string['cms:addinstance'] = 'Add a new custom content instance';

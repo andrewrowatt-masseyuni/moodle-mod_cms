@@ -22,6 +22,7 @@ use mod_cms\customfield\cmsfield_handler;
 use mod_cms\local\datasource\fields as dsfields;
 use mod_cms\local\model\cms;
 use mod_cms\local\model\cms_types;
+use mod_cms\local\renderer;
 use mod_cms_generator;
 
 defined('MOODLE_INTERNAL') || die();
@@ -319,6 +320,129 @@ final class datasource_fields_test extends \advanced_testcase {
         $data = $ds->get_cached_data();
         $this->assertEquals($data, $cache->get($newkey));
         $this->assertEquals($data, $ds->get_data());
+    }
+
+    /**
+     * Create a CMS type with a checkbox field, and a template that prints it and shows or hides content depending on it.
+     *
+     * @param bool $checkbydefault
+     * @param int $checkboxformat One of the cms_types::CHECKBOX_* constants.
+     * @return cms_types
+     */
+    protected function create_checkbox_type(bool $checkbydefault, int $checkboxformat = cms_types::CHECKBOX_BOOL): cms_types {
+        $cmstype = $this->get_generator()->create_cms_type([
+            'datasources' => 'fields',
+            'checkboxformat' => $checkboxformat,
+            'mustache' => '{{fields.showextra}}|'
+                . '{{#fields.showextra}}Shown{{/fields.showextra}}{{^fields.showextra}}Hidden{{/fields.showextra}}',
+        ]);
+        $category = $this->get_generator()->create_datasource_fields_category($cmstype);
+        $this->get_generator()->create_datasource_fields_field([
+            'categoryid' => $category->get('id'),
+            'shortname' => 'showextra',
+            'type' => 'checkbox',
+            'configdata' => ['checkbydefault' => (int) $checkbydefault],
+        ]);
+        return $cmstype;
+    }
+
+    /**
+     * Create an activity of a type made by create_checkbox_type().
+     *
+     * @param cms_types $cmstype
+     * @param array $formdata Form data for the checkbox. Empty to not save it.
+     * @return cms
+     */
+    protected function create_checkbox_module(cms_types $cmstype, array $formdata): cms {
+        $course = $this->getDataGenerator()->create_course();
+        $moduleinfo = create_module((object) array_merge([
+            'modulename' => 'cms',
+            'course' => $course->id,
+            'section' => 0,
+            'visible' => true,
+            'typeid' => $cmstype->get('id'),
+            'name' => 'Some module',
+        ], $formdata));
+        return new cms($moduleinfo->instance);
+    }
+
+    /**
+     * Tests that checkboxes can be given to the template as booleans, so they can be used to show or hide content.
+     *
+     * @dataProvider checkbox_provider
+     * @covers \mod_cms\local\datasource\fields::get_data
+     * @covers \mod_cms\local\datasource\base_mod_cms::export_field_value
+     * @param array $formdata Form data for the checkbox. Empty if the checkbox was not saved.
+     * @param bool $checkbydefault
+     * @param bool $expected
+     */
+    public function test_checkbox(array $formdata, bool $checkbydefault, bool $expected): void {
+        $cmstype = $this->create_checkbox_type($checkbydefault);
+        $cms = $this->create_checkbox_module($cmstype, $formdata);
+
+        $this->assertSame($expected, (new dsfields($cms))->get_data()->showextra);
+        $this->assertEquals($expected ? '1|Shown' : '0|Hidden', (new renderer($cms))->get_html());
+    }
+
+    /**
+     * Provider for test_checkbox().
+     *
+     * @return array
+     */
+    public static function checkbox_provider(): array {
+        return [
+            'Checked' => [['customfield_showextra' => 1], false, true],
+            'Unchecked' => [['customfield_showextra' => 0], true, false],
+            'Not saved, checked by default' => [[], true, true],
+            'Not saved, unchecked by default' => [[], false, false],
+        ];
+    }
+
+    /**
+     * Tests the 'Yes'/'No' text format, and that changing the format of a type refreshes cached content.
+     *
+     * @covers \mod_cms\local\datasource\fields::get_data
+     * @covers \mod_cms\local\datasource\fields::get_config_cache_key
+     * @covers \mod_cms\local\datasource\base_mod_cms::export_field_value
+     */
+    public function test_checkbox_format(): void {
+        $cmstype = $this->create_checkbox_type(false, cms_types::CHECKBOX_TEXT);
+        $cms = $this->create_checkbox_module($cmstype, ['customfield_showextra' => 0]);
+
+        // The text 'No' is not empty, so the content is shown anyway.
+        $this->assertSame('No', (new dsfields($cms))->get_cached_data()->showextra);
+        $this->assertEquals('No|Shown', (new renderer($cms))->get_html());
+
+        // Read the type again, as making the activity changed its custom data.
+        $cmstype->read();
+        $cmstype->set('checkboxformat', cms_types::CHECKBOX_BOOL);
+        $cmstype->save();
+        $this->assertFalse((new dsfields($cms))->get_cached_data()->showextra);
+        $this->assertEquals('0|Hidden', (new renderer($cms))->get_html());
+
+        $cmstype->read();
+        $cmstype->set('checkboxformat', cms_types::CHECKBOX_TEXT);
+        $cmstype->save();
+        $this->assertSame('No', (new dsfields($cms))->get_cached_data()->showextra);
+        $this->assertEquals('No|Shown', (new renderer($cms))->get_html());
+    }
+
+    /**
+     * Tests that the preview shows content that depends on a checkbox, and lists the checkbox as a boolean.
+     *
+     * @covers \mod_cms\local\datasource\fields::get_sample
+     * @covers \mod_cms\local\renderer::get_variable_list
+     */
+    public function test_checkbox_sample(): void {
+        $cmstype = $this->create_checkbox_type(false);
+        $renderer = new renderer($cmstype);
+
+        $this->assertTrue($renderer->get_data()->fields->showextra);
+        $this->assertEquals('1|Shown', $renderer->get_html());
+
+        $variables = $renderer->get_variable_list();
+        $this->assertContains('  {{#showextra}} // As a boolean', $variables);
+        $this->assertNotContains('  {{showextra}}', $variables);
     }
 
     /**

@@ -58,6 +58,12 @@ class cms_types extends persistent {
     /** Virtual file area name used for serving the type JavaScript. */
     const JS_FILE_AREA = 'cms_types_js';
 
+    /** Checkboxes are given to templates as the text 'Yes' or 'No'. Both are true in a section, as before this option. */
+    const CHECKBOX_TEXT = 0;
+
+    /** Checkboxes are given to templates as true or false, so they can show or hide content. */
+    const CHECKBOX_BOOL = 1;
+
     /**
      * Return the definition of the properties of this model.
      *
@@ -99,6 +105,12 @@ class cms_types extends persistent {
             'showheader' => [
                 'type' => PARAM_BOOL,
                 'default' => false,
+            ],
+            'checkboxformat' => [
+                'type' => PARAM_INT,
+                // Types that existed, or were exported, before this option keep the 'Yes'/'No' text.
+                'default' => self::CHECKBOX_TEXT,
+                'choices' => [self::CHECKBOX_TEXT, self::CHECKBOX_BOOL],
             ],
             'customdata' => [
                 'type' => PARAM_TEXT,

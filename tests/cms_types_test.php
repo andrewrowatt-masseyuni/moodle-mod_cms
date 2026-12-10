@@ -153,4 +153,51 @@ final class cms_types_test extends \advanced_testcase {
         $this->assertNotEquals($cachekey, $cmstype->get_cache_key());
         $this->assertEquals($importdata, $exportdata);
     }
+
+    /**
+     * Tests that types exported before the checkbox format option keep the 'Yes'/'No' text when imported.
+     *
+     * @covers \mod_cms\local\model\cms_types::set_from_import
+     */
+    public function test_import_without_checkboxformat(): void {
+        $importdata = json_decode(file_get_contents(self::IMPORT_DATAFILE));
+        unset($importdata->checkboxformat);
+        $cmstype = new cms_types();
+        $cmstype->set_from_import($importdata);
+
+        $this->assertEquals(cms_types::CHECKBOX_TEXT, $cmstype->get('checkboxformat'));
+    }
+
+    /**
+     * Tests that the type form starts new types with true/false checkboxes, and existing types with their own setting.
+     *
+     * @covers \mod_cms\form\cms_types_form::get_default_data
+     */
+    public function test_form_checkboxformat(): void {
+        global $PAGE;
+        $PAGE->set_url('/mod/cms/managetypes.php');
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_cms');
+
+        // Types not made with the form, such as existing ones, keep the 'Yes'/'No' text.
+        $texttype = $generator->create_cms_type();
+        $this->assertEquals(cms_types::CHECKBOX_TEXT, $texttype->get('checkboxformat'));
+        $booltype = $generator->create_cms_type(['checkboxformat' => cms_types::CHECKBOX_BOOL]);
+
+        $this->assertEquals(cms_types::CHECKBOX_BOOL, $this->get_form_checkboxformat(null));
+        $this->assertEquals(cms_types::CHECKBOX_TEXT, $this->get_form_checkboxformat($texttype));
+        $this->assertEquals(cms_types::CHECKBOX_BOOL, $this->get_form_checkboxformat($booltype));
+    }
+
+    /**
+     * Get the checkbox format that the type form starts with.
+     *
+     * @param cms_types|null $cmstype Null for a new type.
+     * @return int
+     */
+    protected function get_form_checkboxformat(?cms_types $cmstype): int {
+        $form = new cms_types_form(null, ['persistent' => $cmstype]);
+        $mform = (new \ReflectionProperty(\moodleform::class, '_form'))->getValue($form);
+        $value = $mform->getElement('checkboxformat')->getValue();
+        return (int) reset($value);
+    }
 }

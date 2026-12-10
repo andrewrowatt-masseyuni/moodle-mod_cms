@@ -9,6 +9,7 @@
   "datasources": [""],
   "isvisible": true,
   "showheader": false,
+  "checkboxformat": 1,
   "icon":  {
     "filename": "x.png",
     "filesize": "196",

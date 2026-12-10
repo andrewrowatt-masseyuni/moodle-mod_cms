@@ -77,10 +77,13 @@ class fields extends base_mod_cms {
      */
     public function get_data(): \stdClass {
         $instancedata = $this->cfhandler->get_instance_data($this->cms->get('id'), true);
+        $checkboxasbool = $this->checkboxes_as_bool();
         $customfields = new \stdClass();
         foreach ($instancedata as $field) {
             $shortname = $field->get_field()->get('shortname');
-            $customfields->$shortname = $this->cms->issample ? $this->get_sample($field) : $field->export_value();
+            $customfields->$shortname = $this->cms->issample
+                ? $this->get_sample($field, $checkboxasbool)
+                : $this->export_field_value($field, $checkboxasbool);
         }
         return $customfields;
     }
@@ -89,10 +92,15 @@ class fields extends base_mod_cms {
      * Get a sample value for a custom field.
      *
      * @param \core_customfield\data_controller $field
-     * @return string
+     * @param bool $checkboxasbool Give checkboxes as true/false.
+     * @return string|bool
      */
-    protected function get_sample($field): string {
-        if ($field->get_field()->get('type') === 'date') {
+    protected function get_sample($field, bool $checkboxasbool) {
+        $type = $field->get_field()->get('type');
+        if ($type === 'checkbox' && $checkboxasbool) {
+            // Show content that depends on the checkbox in the preview.
+            return true;
+        } else if ($type === 'date') {
             return get_string('fields:sample_time', 'mod_cms');
         } else {
             switch ($field->datafield()) {
@@ -104,6 +112,15 @@ class fields extends base_mod_cms {
                     return get_string('fields:sample_text', 'mod_cms');
             }
         }
+    }
+
+    /**
+     * Returns the cache key fragment for the config.
+     *
+     * @return string|null
+     */
+    public function get_config_cache_key(): ?string {
+        return $this->get_config_cache_key_with_checkbox_format();
     }
 
     /**
