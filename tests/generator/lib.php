@@ -35,6 +35,16 @@ class mod_cms_generator extends testing_module_generator {
     private $userlistcategories;
 
     /**
+     * To be called from data reset code only, do not use in tests.
+     */
+    public function reset() {
+        parent::reset();
+        $this->cmstypecount = 0;
+        // The categories are deleted with the rest of the test data.
+        $this->userlistcategories = [];
+    }
+
+    /**
      * Create new cms module instance
      *
      * @param array|stdClass|null $record

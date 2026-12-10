@@ -93,6 +93,17 @@ class cms_types_form extends persistent_form {
         );
         $mform->addHelpButton('showheader', 'showheader', 'mod_cms');
 
+        $mform->addElement(
+            'select',
+            'checkboxformat',
+            get_string('checkboxformat', 'mod_cms'),
+            [
+                cms_types::CHECKBOX_BOOL => get_string('checkboxformat:bool', 'mod_cms'),
+                cms_types::CHECKBOX_TEXT => get_string('checkboxformat:text', 'mod_cms'),
+            ]
+        );
+        $mform->addHelpButton('checkboxformat', 'checkboxformat', 'mod_cms');
+
         $this->add_datasource_select_element();
 
         $mform->addElement('header', 'instance_heading', get_string('instance:header', 'mod_cms'));
@@ -208,6 +219,11 @@ class cms_types_form extends persistent_form {
         global $CFG;
 
         $data = parent::get_default_data();
+
+        // New types give checkboxes as true/false. The persistent defaults to the old 'Yes'/'No' text for existing types.
+        if (empty($data->id)) {
+            $data->checkboxformat = cms_types::CHECKBOX_BOOL;
+        }
 
         if (is_string($data->datasources)) {
             $datasources = explode(',', $data->datasources);

@@ -82,8 +82,7 @@ class renderer {
             if (is_bool($value)) {
                 $lines[] = $prefix . '{{#' . $key . '}} // As a boolean';
                 $lines[] = $prefix . '{{/' . $key . '}}';
-            }
-            if (is_object($value)) {
+            } else if (is_object($value)) {
                 $lines[] = $prefix . '{{#' . $key . '}} // As an object';
                 $lines = array_merge($lines, $this->looper($value, $prefix . '  '));
                 $lines[] = $prefix . '{{/' . $key . '}}';

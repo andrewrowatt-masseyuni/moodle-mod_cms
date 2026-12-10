@@ -51,6 +51,23 @@ copy of the templates input context. You can see a basic preview however it is l
 to go and create a new instance of your content type in a course. Turn on editing mode, add a
 new activty, and you should see your new content type in the chooser.
 
+### Showing and hiding content
+
+When the content type's 'Checkbox values' setting is 'True/false' (the default for new types), checkbox
+fields (in 'Custom fields' and 'User designed list') are given to the template as true/false, so they can be
+used to show or hide content:
+
+```
+{{#fields.showextra}}Shown when ticked{{/fields.showextra}}
+{{^fields.showextra}}Shown when not ticked{{/fields.showextra}}
+```
+
+With 'Yes/No text' (how checkboxes worked before the setting, and kept for existing types), they are given
+as the text 'Yes' or 'No', which both count as true.
+
+Other field types count as false when they are empty, or for numbers, 0 (unless 'Display when zero'
+is set to some text).
+
 ## Data sources
 
 Extra detail can be added to CMSs and CMS types via data sources. Within your plugin, add classes that derive from

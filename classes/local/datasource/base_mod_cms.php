@@ -37,4 +37,46 @@ abstract class base_mod_cms extends base {
     public function get_cache(): \cache {
         return \cache::make('mod_cms', 'cms_content_' . self::get_shortname());
     }
+
+    /**
+     * Whether the CMS type gives checkboxes to templates as true/false, rather than as the text 'Yes' or 'No'.
+     *
+     * @return bool
+     */
+    protected function checkboxes_as_bool(): bool {
+        return (int) $this->cms->get_type()->get('checkboxformat') === cms_types::CHECKBOX_BOOL;
+    }
+
+    /**
+     * Get the value of a custom field for use in a template.
+     *
+     * Checkboxes can be given as booleans so that templates can use them as sections, eg {{#flag}}...{{/flag}} and
+     * {{^flag}}...{{/flag}}. Their display value ('Yes' or 'No') is never empty, so it always counts as true.
+     *
+     * @param \core_customfield\data_controller $data
+     * @param bool $checkboxasbool Give checkboxes as true/false. See checkboxes_as_bool().
+     * @return mixed
+     */
+    protected function export_field_value(\core_customfield\data_controller $data, bool $checkboxasbool) {
+        if ($checkboxasbool && $data->get_field()->get('type') === 'checkbox') {
+            return (bool) $data->get_value();
+        }
+        return $data->export_value();
+    }
+
+    /**
+     * Returns the cache key fragment for the config, including how checkboxes are given, as that changes the data.
+     *
+     * For datasources that use export_field_value().
+     *
+     * @return string|null
+     */
+    protected function get_config_cache_key_with_checkbox_format(): ?string {
+        $key = parent::get_config_cache_key();
+        if (is_null($key)) {
+            return null;
+        }
+        // Cache keys can only have letters, digits and underscores.
+        return $key . ($this->checkboxes_as_bool() ? '_checkboxbool' : '');
+    }
 }

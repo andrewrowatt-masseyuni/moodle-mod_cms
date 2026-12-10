@@ -99,8 +99,9 @@ class userlist extends base_mod_cms {
                 'name' => $columndef->get_formatted_name(),
             ];
         }
+        $checkboxasbool = $this->checkboxes_as_bool();
         if ($this->cms->issample) {
-            $data->data = $this->get_sample($columndefs);
+            $data->data = $this->get_sample($columndefs, $checkboxasbool);
         } else {
             $instanceids = $this->get_instance_ids();
             ksort($instanceids);
@@ -110,7 +111,7 @@ class userlist extends base_mod_cms {
                 $row = $this->cfhandler->get_instance_data($id, true);
                 foreach ($row as $datacontroller) {
                     $name = $datacontroller->get_field()->get('shortname');
-                    $rowobj->$name = $datacontroller->export_value();
+                    $rowobj->$name = $this->export_field_value($datacontroller, $checkboxasbool);
                 }
                 $rows[] = $rowobj;
             }
@@ -129,9 +130,10 @@ class userlist extends base_mod_cms {
      * Get a sample list for display on the config page.
      *
      * @param array $columndefs
+     * @param bool $checkboxasbool Give checkboxes as true/false.
      * @return array
      */
-    protected function get_sample(array $columndefs): array {
+    protected function get_sample(array $columndefs, bool $checkboxasbool): array {
         $rows = 2;
 
         $data = [];
@@ -139,6 +141,10 @@ class userlist extends base_mod_cms {
             $row = new \stdClass();
             foreach ($columndefs as $columndef) {
                 $name = $columndef->get('shortname');
+                if ($checkboxasbool && $columndef->get('type') === 'checkbox') {
+                    $row->$name = (bool) $columndef->get_configdata_property('checkbydefault');
+                    continue;
+                }
                 $row->$name = $columndef->get_configdata_property('defaultvalue') ?? 0;
                 if ($row->$name === '') {
                     $row->$name = 'text';
@@ -147,6 +153,15 @@ class userlist extends base_mod_cms {
             $data[] = $row;
         }
         return $data;
+    }
+
+    /**
+     * Returns the cache key fragment for the config.
+     *
+     * @return string|null
+     */
+    public function get_config_cache_key(): ?string {
+        return $this->get_config_cache_key_with_checkbox_format();
     }
 
     /**

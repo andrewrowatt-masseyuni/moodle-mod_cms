@@ -20,6 +20,7 @@ use context_module;
 use mod_cms\customfield\cmsuserlist_handler;
 use mod_cms\local\datasource\userlist as dsuserlist;
 use mod_cms\local\model\{cms, cms_types};
+use mod_cms\local\renderer;
 use mod_cms\manage_content_types;
 use mod_cms_generator;
 
@@ -363,6 +364,138 @@ final class datasource_userlist_test extends \advanced_testcase {
         $key = $userlist->get_full_cache_key();
         $this->assertEquals($data, $cache->get($key));
         $this->assertEquals($data, $userlist->get_data());
+    }
+
+    /**
+     * Create a CMS type with a list that has two checkbox columns, one checked by default and one not, and a template
+     * that shows or hides content in each row depending on them.
+     *
+     * @param int $checkboxformat One of the cms_types::CHECKBOX_* constants.
+     * @return cms_types
+     */
+    protected function create_checkbox_type(int $checkboxformat = cms_types::CHECKBOX_BOOL): cms_types {
+        $cmstype = $this->get_generator()->create_cms_type([
+            'datasources' => 'userlist',
+            'checkboxformat' => $checkboxformat,
+            'mustache' => '{{#userlist.data}}{{title}}:'
+                . '{{#highlight}}H{{/highlight}}{{^highlight}}-{{/highlight}}'
+                . '{{#archived}}A{{/archived}}{{^archived}}-{{/archived}};'
+                . '{{/userlist.data}}',
+        ]);
+        $this->get_generator()->create_datasource_userlist_field($cmstype, [
+            'shortname' => 'title',
+            'type' => 'text',
+            'sortorder' => 0,
+        ]);
+        $this->get_generator()->create_datasource_userlist_field($cmstype, [
+            'shortname' => 'highlight',
+            'type' => 'checkbox',
+            'sortorder' => 1,
+            'configdata' => ['checkbydefault' => 1],
+        ]);
+        $this->get_generator()->create_datasource_userlist_field($cmstype, [
+            'shortname' => 'archived',
+            'type' => 'checkbox',
+            'sortorder' => 2,
+            'configdata' => ['checkbydefault' => 0],
+        ]);
+        return $cmstype;
+    }
+
+    /**
+     * Create an activity of a type made by create_checkbox_type(), with three rows.
+     *
+     * The checkboxes of the third row are not saved, so it gets the defaults.
+     *
+     * @param cms_types $cmstype
+     * @return cms
+     */
+    protected function create_checkbox_module(cms_types $cmstype): cms {
+        $course = $this->getDataGenerator()->create_course();
+        $moduleinfo = create_module((object) [
+            'modulename' => 'cms',
+            'course' => $course->id,
+            'section' => 0,
+            'visible' => true,
+            'typeid' => $cmstype->get('id'),
+            'name' => 'Some module',
+            'userlist_title' => ['First', 'Second', 'Third'],
+            'userlist_highlight' => [1, 0],
+            'userlist_archived' => [0, 1],
+            dsuserlist::FORM_REPEATHIDDENNAME => 3,
+        ]);
+        return new cms($moduleinfo->instance);
+    }
+
+    /**
+     * Tests that checkboxes can be given to the template as booleans, so they can be used to show or hide content in
+     * each row.
+     *
+     * @covers \mod_cms\local\datasource\userlist::get_data
+     * @covers \mod_cms\local\datasource\base_mod_cms::export_field_value
+     */
+    public function test_checkbox(): void {
+        $cms = $this->create_checkbox_module($this->create_checkbox_type());
+
+        $rows = (new dsuserlist($cms))->get_data()->data;
+        $this->assertCount(3, $rows);
+        $this->assertSame([true, false, true], array_column($rows, 'highlight'));
+        $this->assertSame([false, true, false], array_column($rows, 'archived'));
+
+        $this->assertEquals('First:H-;Second:-A;Third:H-;', (new renderer($cms))->get_html());
+    }
+
+    /**
+     * Tests the 'Yes'/'No' text format, and that changing the format of a type refreshes cached content.
+     *
+     * @covers \mod_cms\local\datasource\userlist::get_data
+     * @covers \mod_cms\local\datasource\userlist::get_config_cache_key
+     * @covers \mod_cms\local\datasource\base_mod_cms::export_field_value
+     */
+    public function test_checkbox_format(): void {
+        $cmstype = $this->create_checkbox_type(cms_types::CHECKBOX_TEXT);
+        $cms = $this->create_checkbox_module($cmstype);
+
+        // The texts 'Yes' and 'No' are not empty, so the content is always shown.
+        $rows = (new dsuserlist($cms))->get_cached_data()->data;
+        $this->assertSame(['Yes', 'No', 'Yes'], array_column($rows, 'highlight'));
+        $this->assertSame(['No', 'Yes', 'No'], array_column($rows, 'archived'));
+        $this->assertEquals('First:HA;Second:HA;Third:HA;', (new renderer($cms))->get_html());
+
+        // Read the type again, as making the activity changed its custom data.
+        $cmstype->read();
+        $cmstype->set('checkboxformat', cms_types::CHECKBOX_BOOL);
+        $cmstype->save();
+        $rows = (new dsuserlist($cms))->get_cached_data()->data;
+        $this->assertSame([true, false, true], array_column($rows, 'highlight'));
+        $this->assertEquals('First:H-;Second:-A;Third:H-;', (new renderer($cms))->get_html());
+
+        $cmstype->read();
+        $cmstype->set('checkboxformat', cms_types::CHECKBOX_TEXT);
+        $cmstype->save();
+        $rows = (new dsuserlist($cms))->get_cached_data()->data;
+        $this->assertSame(['Yes', 'No', 'Yes'], array_column($rows, 'highlight'));
+        $this->assertEquals('First:HA;Second:HA;Third:HA;', (new renderer($cms))->get_html());
+    }
+
+    /**
+     * Tests that the preview gives checkboxes their default values, and lists them as booleans.
+     *
+     * @covers \mod_cms\local\datasource\userlist::get_sample
+     * @covers \mod_cms\local\renderer::get_variable_list
+     */
+    public function test_checkbox_sample(): void {
+        $cmstype = $this->create_checkbox_type();
+        $renderer = new renderer($cmstype);
+
+        $rows = $renderer->get_data()->userlist->data;
+        $this->assertSame([true, true], array_column($rows, 'highlight'));
+        $this->assertSame([false, false], array_column($rows, 'archived'));
+        $this->assertEquals('text:H-;text:H-;', $renderer->get_html());
+
+        $variables = $renderer->get_variable_list();
+        $this->assertContains('    {{#highlight}} // As a boolean', $variables);
+        $this->assertNotContains('    {{highlight}}', $variables);
     }
 
     /**

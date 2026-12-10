@@ -66,6 +66,7 @@ class backup_cms_activity_structure_step extends backup_activity_structure_step 
             'javascript',
             'datasources',
             'showheader',
+            'checkboxformat',
             'customdata',
             'usermodified',
             'timecreated',
